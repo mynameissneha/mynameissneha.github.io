@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Page not found">
+  <div class="wrap measure">
+    <h1>404</h1>
+    <pre class="panel nf"><code><span class="tk-punc">{'{'}</span>
+  <span class="tk-key">"errors"</span><span class="tk-punc">: [{'{'}</span> <span class="tk-key">"message"</span><span class="tk-punc">:</span> <span class="tk-str">"Cannot query this page: it doesn't exist."</span> <span class="tk-punc">{'}]'}</span>
+<span class="tk-punc">{'}'}</span></code></pre>
+    <p>The link may be from my old blog. Try <a href="/projects/">projects</a>, the <a href="/blog/">blog</a>, or go <a href="/">home</a>.</p>
+  </div>
+</Base>
+<style>
+  h1 { margin-bottom: 1.5rem; }
+  .nf { padding: 1rem 1.1rem; margin: 0 0 1.5rem; white-space: pre-wrap; }
+</style>

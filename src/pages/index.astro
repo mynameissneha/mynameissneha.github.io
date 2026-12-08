@@ -1,0 +1,191 @@
+---
+import Base from '../layouts/Base.astro';
+import ProjectRows from '../components/ProjectRows.astro';
+import PostRows from '../components/PostRows.astro';
+import { person } from '../data/resume';
+import { createRoot, execute } from '../lib/schema';
+import { getApiData, getPosts, getProjects } from '../lib/content';
+import { highlightGraphQL, highlightJSON } from '../lib/highlight';
+import { compactJSON } from '../lib/format';
+
+const query = `{
+  profile { name title company location }
+  currentJob {
+    projects(limit: 3) { name impact }
+  }
+}`;
+
+const { projects: projectData, posts: postData } = await getApiData();
+const result = await execute(query, createRoot(projectData, postData));
+if (result.errors) throw new Error(`Hero query failed: ${result.errors.map((e) => e.message).join('; ')}`);
+
+const responseHtml = highlightJSON(compactJSON(result, 64));
+const playgroundHref = `/playground/#query=${encodeURIComponent(query)}`;
+
+const projects = (await getProjects()).slice(0, 6);
+const posts = (await getPosts()).slice(0, 3);
+---
+<Base>
+  <section class="wrap hero">
+    <div class="intro">
+      <div class="memoji">
+        <div class="face">
+          <img src="/images/memoji/memoji.png" alt={`Memoji of ${person.name}`} width="320" height="320" fetchpriority="high" />
+          <canvas class="eyes" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <script>
+        // Blink at random moments by blending real eyelid frames (one sprite,
+        // frames stacked vertically) over the still Memoji. Each blink is eased
+        // and cross-faded frame to frame, so it never snaps.
+        const PATCH = { x: 62, y: 153, w: 195, h: 63, frames: 6, size: 320 }; // from scripts/memoji/eyes.swift
+        const canvas = document.querySelector<HTMLCanvasElement>('.memoji .eyes');
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+        if (canvas) {
+          const ctx = canvas.getContext('2d')!;
+          const sprite = new Image();
+          const fit = () => {
+            const scale = (canvas.parentElement!.clientWidth / PATCH.size) * devicePixelRatio;
+            canvas.width = Math.round(PATCH.w * scale);
+            canvas.height = Math.round(PATCH.h * scale);
+          };
+          const draw = (f: number) => {
+            // f runs 0 → frames + 1; 0 and frames + 1 mean "eyes open, nothing drawn"
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const lo = Math.floor(f), t = f - lo;
+            const layer = (i: number, alpha: number) => {
+              if (i < 1 || i > PATCH.frames || alpha <= 0) return;
+              ctx.globalAlpha = alpha;
+              ctx.drawImage(sprite, 0, (i - 1) * PATCH.h, PATCH.w, PATCH.h, 0, 0, canvas.width, canvas.height);
+            };
+            layer(lo, 1 - t);
+            layer(lo + 1, t);
+            ctx.globalAlpha = 1;
+          };
+          const ease = (t: number) => 0.5 - Math.cos(Math.PI * t) / 2;
+          const blinkOnce = (ms: number) => new Promise<void>((done) => {
+            const t0 = performance.now();
+            const tick = (now: number) => {
+              const t = Math.min(1, (now - t0) / ms);
+              draw(ease(t) * (PATCH.frames + 1));
+              t < 1 ? requestAnimationFrame(tick) : done();
+            };
+            requestAnimationFrame(tick);
+          });
+          const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+          const loop = async () => {
+            for (;;) {
+              await wait(1800 + Math.random() * 4200);
+              if (reduce.matches || document.hidden) continue;
+              await blinkOnce(260 + Math.random() * 80);
+              if (Math.random() < 0.2) { await wait(120); await blinkOnce(240); } // occasional double blink
+            }
+          };
+          sprite.onload = () => { fit(); addEventListener('resize', fit); loop(); };
+          sprite.src = '/images/memoji/eyes.png';
+        }
+      </script>
+      <h1><span class="gradient-text">{person.name}</span></h1>
+      <div class="bio">
+        {person.bio.map((p) => <p>{p}</p>)}
+      </div>
+      <p class="actions">
+        <a class="btn primary" href="/resume/">Read my resume</a>
+        <a class="btn" href={`mailto:${person.email}`}>Email me</a>
+      </p>
+    </div>
+
+    <div class="panel-glow">
+    <figure class="panel hero-panel" aria-labelledby="hero-cap">
+      <div class="panel-bar">
+        <span id="hero-cap">This page's intro, as a GraphQL query</span>
+        <a href={playgroundHref}>Edit and run it</a>
+      </div>
+      <div class="panel-split">
+        <pre aria-label="GraphQL query"><code set:html={highlightGraphQL(query)} /></pre>
+        <pre class="response" aria-label="Response"><code set:html={responseHtml} /></pre>
+      </div>
+    </figure>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <div class="section-head">
+      <h2>Selected work</h2>
+      <a href="/projects/">All projects</a>
+    </div>
+    <ProjectRows projects={projects} />
+  </section>
+
+  {posts.length > 0 && (
+    <section class="wrap section">
+      <div class="section-head">
+        <h2>From the blog</h2>
+        <a href="/blog/">All posts</a>
+      </div>
+      <PostRows posts={posts} />
+    </section>
+  )}
+</Base>
+
+
+<style>
+  /* Centred hero, with the query panel underneath */
+  .hero { display: grid; justify-items: center; text-align: center; gap: clamp(2.5rem, 6vw, 4rem); }
+  .intro { display: grid; justify-items: center; }
+  .intro h1 { margin-bottom: 1.25rem; }
+  .bio { display: grid; gap: 0.9rem; max-width: 36rem; font-size: var(--step-1); line-height: 1.5; }
+  .bio p + p { color: var(--muted); font-size: var(--step-0); line-height: 1.6; }
+  .actions { margin-top: 2rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+
+  .panel-glow { position: relative; width: 100%; max-width: 60rem; text-align: left; }
+  .panel-glow::before {
+    content: ''; position: absolute; inset: -25% -10%; z-index: 0;
+    background: var(--glow); pointer-events: none;
+  }
+  .panel-glow::after {
+    /* gradient hairline across the top edge of the panel */
+    content: ''; position: absolute; left: 14px; right: 14px; top: 0; height: 1px;
+    background: var(--gradient); opacity: 0.9;
+  }
+  .hero-panel { margin: 0; position: relative; font-size: 0.9rem; }
+  .panel-split { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .panel-split > pre + pre { border-top: 1px solid var(--panel-line); }
+  /* No inner scrolling: the panel always shows the whole response. */
+  .panel-split > pre { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 51.99rem) {
+    .hero-panel { font-size: 0.8rem; }
+  }
+  @media (min-width: 52rem) {
+    .hero-panel { font-size: 0.95rem; }
+    .hero-panel .panel-bar { font-size: 0.85rem; }
+    /* query and response side by side, so the panel stays short */
+    .panel-split { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); }
+    .panel-split > pre + pre { border-top: 0; border-left: 1px solid var(--panel-line); }
+  }
+
+  /* Memoji: still image with a gentle, continuous bob; blinks are drawn on the canvas */
+  .memoji {
+    position: relative; width: clamp(9rem, 18vw, 12rem); aspect-ratio: 1; margin-bottom: 1.5rem;
+    animation: bob 2.4s ease-in-out infinite alternate;
+  }
+  .memoji::before {
+    /* gradient disc, centred behind the head */
+    content: ''; position: absolute; inset: 4%; border-radius: 50%;
+    background: var(--gradient-strong);
+    box-shadow: 0 18px 60px -12px rgb(255 46 132 / 0.6);
+  }
+  /* the head sits a little inside the disc so the hair isn't cropped */
+  .memoji .face { position: absolute; inset: 2%; }
+  .memoji img, .memoji .eyes { position: absolute; }
+  .memoji img { inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.3)); }
+  .memoji .eyes {
+    /* must match PATCH in the script above */
+    left: calc(62 / 320 * 100%); top: calc(153 / 320 * 100%);
+    width: calc(195 / 320 * 100%); height: calc(63 / 320 * 100%);
+  }
+  @keyframes bob {
+    from { transform: translateY(0) rotate(-1.2deg); }
+    to { transform: translateY(-6px) rotate(1.2deg); }
+  }
+</style>

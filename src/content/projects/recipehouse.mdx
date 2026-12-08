@@ -1,0 +1,51 @@
+---
+title: "RecipeHouse"
+date: 2026-07-21
+summary: "A recipe box that turns cluttered recipe blogs into clean cards. Paste a URL and get just the ingredients and steps, scaled to your servings, in metric or US units."
+liveUrl: "https://recipehouse.app"
+stack: ["Next.js", "TypeScript", "FastAPI", "PostgreSQL", "Llama 3.3 via Groq"]
+featured: true
+icon: "🍳"
+---
+
+import Architecture from '../../components/Architecture.astro';
+import ImportSequence from '../../components/ImportSequence.astro';
+
+I built RecipeHouse because I wanted a simple way to share recipes with friends: no life story, no ads, just ingredients and steps on a card.
+
+[Try it at recipehouse.app](https://recipehouse.app)
+
+## What it does
+
+- **Import from any recipe URL.** Paste a link and RecipeHouse pulls out the recipe, cleans it up, and shows it to you to review before saving.
+- **Flip cards.** Ingredients are on the front and steps on the back.
+- **Scale servings.** Amounts are recalculated with sensible rounding: whole eggs, measurable fractions for teaspoons and tablespoons, and round numbers for grams.
+- **Switch between metric and US units.** Conversion uses a density table for over 40 ingredients, so "200 g flour" becomes cups correctly instead of being treated like water.
+- **Collections and sharing.** Group recipes into collections and share a recipe or a whole collection with a link. People can view it without an account.
+
+## Architecture
+
+<Architecture />
+
+The system is split into two services that share one database but own different tables:
+
+- **Next.js** handles everything the user sees, plus authentication: email and password with bcrypt, Google OAuth, email verification and password reset via Resend, and rate-limited login and signup via Upstash Redis.
+- **FastAPI** handles recipes, collections, URL import and share tokens. It never sees passwords or OAuth tokens.
+
+Shared recipe and collection pages are rendered on the server by Next.js, which reads them straight from the database without going through the API. "Save to my box" copies a shared recipe into your own account.
+
+For each request to the backend, the frontend creates a JWT (a signed token) that expires after 60 seconds and contains only the user ID. The backend checks it with a shared secret. This means the API needs no session state, and a leaked token is only useful for a minute.
+
+## The import pipeline
+
+This was the most interesting part to build. Recipe blogs come in every format and many block scrapers, so the import runs in stages and falls back to a simpler result when a stage fails.
+
+1. **Scrape.** Most recipe sites include a machine-readable copy of the recipe in the page (schema.org `Recipe` data, the same data Google uses for recipe search results). RecipeHouse reads that instead of guessing from the page layout, so a site redesign doesn't break the import. If a site blocks the request, it retries through a proxy and then with JavaScript rendering. If a page has no recipe data at all, the import stops with an error.
+2. **Rule-based cleanup.** Normalise units, remove phrases like "at room temperature, divided", cut filler from steps ("In a large bowl, go ahead and…"), and drop steps that are really blog chatter.
+3. **LLM cleanup (optional).** Send the result to Llama 3.3 70B via Groq to tighten the wording, then check the returned JSON again in code. If anything goes wrong, the user still gets the rule-based version.
+
+<ImportSequence />
+
+## Testing
+
+Unit conversions have Vitest tests on the frontend, and the scraper and LLM cleanup have pytest suites on the backend.

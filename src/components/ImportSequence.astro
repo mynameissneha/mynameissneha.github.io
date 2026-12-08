@@ -1,0 +1,154 @@
+---
+// Sequence diagram of RecipeHouse's import-then-save flow.
+// Steps are data; positions are computed, so adding a step is one line.
+
+const W = 760;
+const lanes = [
+  { id: 'you', name: 'Client', sub: 'browser' },
+  { id: 'next', name: 'Next.js', sub: 'Vercel' },
+  { id: 'api', name: 'FastAPI', sub: 'Railway' },
+  { id: 'site', name: 'Recipe site', sub: 'via ScraperAPI' },
+  { id: 'groq', name: 'Groq', sub: 'Llama 3.3 70B' },
+  { id: 'db', name: 'PostgreSQL', sub: 'Neon' },
+] as const;
+type Lane = (typeof lanes)[number]['id'];
+const gap = (W - 120) / (lanes.length - 1);
+const x = Object.fromEntries(lanes.map((l, i) => [l.id, 60 + i * gap])) as Record<Lane, number>;
+
+type Step =
+  | { phase: string }
+  | { from: Lane; to: Lane; text: string; detail?: string; reply?: boolean }
+  | { note: Lane; text: string; detail?: string };
+
+const steps: Step[] = [
+  { phase: 'Import' },
+  { from: 'you', to: 'next', text: 'Paste a recipe URL', detail: '/api/recipes/import' },
+  { note: 'next', text: 'Check session', detail: 'sign a 60-second JWT' },
+  { from: 'next', to: 'api', text: 'Import request', detail: 'JWT as bearer token' },
+  { from: 'api', to: 'site', text: 'Fetch the page', detail: 'direct, proxy, then JS' },
+  { from: 'site', to: 'api', text: 'HTML with schema.org', detail: 'Recipe data', reply: true },
+  { note: 'api', text: 'Rule-based cleanup', detail: 'units, filler, chatter' },
+  { from: 'api', to: 'groq', text: 'Tighten the wording', detail: 'skipped if it fails' },
+  { from: 'groq', to: 'api', text: 'Cleaned-up JSON', detail: 'checked again in code', reply: true },
+  { from: 'api', to: 'next', text: 'Draft recipe', reply: true },
+  { from: 'next', to: 'you', text: 'Draft opens', detail: 'in the recipe form', reply: true },
+  { phase: 'Save' },
+  { from: 'you', to: 'next', text: 'Save', detail: '/api/recipes' },
+  { from: 'next', to: 'api', text: 'Create recipe', detail: 'with a new JWT' },
+  { from: 'api', to: 'db', text: 'Insert the recipe' },
+  { from: 'api', to: 'next', text: 'Saved recipe', reply: true },
+  { from: 'next', to: 'you', text: 'Card appears', detail: 'in the recipe box', reply: true },
+];
+
+const HEAD = 64;
+const ROW = 46;
+const PHASE = 48;
+let y = HEAD + 18;
+type Placed =
+  | { kind: 'phase'; y: number; h: number; text: string }
+  | { kind: 'msg'; y: number; x1: number; x2: number; text: string; detail?: string; reply?: boolean }
+  | { kind: 'note'; y: number; cx: number; text: string; detail?: string };
+const placed: Placed[] = [];
+let phase: Extract<Placed, { kind: 'phase' }> | null = null;
+for (const s of steps) {
+  if ('phase' in s) {
+    if (phase) { phase.h = y - phase.y + 4; y += 14; }
+    phase = { kind: 'phase', y, h: 0, text: s.phase };
+    placed.push(phase);
+    y += PHASE;
+  } else if ('note' in s) {
+    placed.push({ kind: 'note', y, cx: x[s.note], text: s.text, detail: s.detail });
+    y += ROW + 4;
+  } else {
+    placed.push({ kind: 'msg', y, x1: x[s.from], x2: x[s.to], text: s.text, detail: s.detail, reply: s.reply });
+    y += ROW;
+  }
+}
+if (phase) phase.h = y - phase.y - 14;
+const H = y;
+---
+<figure class="sequence">
+  <div class="scroll">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="seq-title seq-desc">
+      <title id="seq-title">How a recipe import works</title>
+      <desc id="seq-desc">
+        The user pastes a URL. Next.js checks your session and calls FastAPI with a JWT that expires after 60 seconds.
+        FastAPI fetches the page, retrying through a proxy, reads its schema.org Recipe data, cleans it up with rules
+        and then with Llama 3.3 on Groq, and returns a draft. When the user saves it,
+        Next.js calls FastAPI again with a new JWT, and FastAPI inserts the recipe into PostgreSQL.
+      </desc>
+      <defs>
+        <marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class="head" />
+        </marker>
+        <marker id="seq-arrow-reply" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class="head-reply" />
+        </marker>
+      </defs>
+
+      {placed.filter((p) => p.kind === 'phase').map((p) => (
+        <g>
+          <rect class="band" x="4" y={p.y} width={W - 8} height={p.h} rx="12" />
+          <text class="band-label" x="18" y={p.y + 22}>{p.text}</text>
+        </g>
+      ))}
+
+      {lanes.map((l) => (
+        <g>
+          <line class="life" x1={x[l.id]} y1={HEAD} x2={x[l.id]} y2={H - 8} />
+          <rect class="lane" x={x[l.id] - 56} y="8" width="112" height={HEAD - 16} rx="10" />
+          <text class="lane-name" x={x[l.id]} y="30">{l.name}</text>
+          <text class="lane-sub" x={x[l.id]} y="46">{l.sub}</text>
+        </g>
+      ))}
+
+      {placed.map((p) => {
+        if (p.kind === 'msg') {
+          const dir = p.x2 > p.x1 ? 1 : -1;
+          const mid = (p.x1 + p.x2) / 2;
+          const ty = p.y + (p.detail ? 6 : 14);
+          return (
+            <g class={p.reply ? 'msg reply' : 'msg'}>
+              <text class="msg-text" x={mid} y={ty}>{p.text}</text>
+              {p.detail && <text class="msg-detail" x={mid} y={ty + 14}>{p.detail}</text>}
+              <line x1={p.x1 + dir * 4} y1={p.y + 30} x2={p.x2 - dir * 4} y2={p.y + 30} marker-end={p.reply ? "url(#seq-arrow-reply)" : "url(#seq-arrow)"} />
+            </g>
+          );
+        }
+        if (p.kind === 'note') {
+          return (
+            <g class="note">
+              <rect x={p.cx - 70} y={p.y + 2} width="140" height="38" rx="8" />
+              <text class="msg-text" x={p.cx} y={p.y + 18}>{p.text}</text>
+              {p.detail && <text class="msg-detail" x={p.cx} y={p.y + 32}>{p.detail}</text>}
+            </g>
+          );
+        }
+        return null;
+      })}
+    </svg>
+  </div>
+  <figcaption>Importing a recipe, from pasting the link to the saved card. Dashed arrows are responses.</figcaption>
+</figure>
+
+<style>
+  .sequence { margin: 2rem 0; width: min(48rem, calc(100vw - 2 * var(--gutter))); }
+  .scroll { overflow-x: auto; border: 1px solid var(--panel-line, #2a2230); border-radius: 14px; background: var(--surface); }
+  svg { display: block; width: 100%; min-width: 40rem; height: auto; font-family: inherit; }
+  figcaption { margin-top: 0.6rem; color: var(--muted); font-size: var(--step--1); }
+
+  .band { fill: var(--surface-2); }
+  .band-label { fill: var(--accent); font-size: 12.5px; font-weight: 600; }
+  .lane { fill: var(--bg); stroke: var(--accent); stroke-opacity: 0.55; }
+  .lane-name { fill: var(--ink); font-size: 13.5px; font-weight: 700; text-anchor: middle; }
+  .lane-sub { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+  .life { stroke: var(--muted); stroke-opacity: 0.35; stroke-dasharray: 2 4; }
+
+  .msg line { stroke: var(--accent); stroke-width: 1.6; }
+  .msg.reply line { stroke: var(--muted); stroke-dasharray: 5 4; }
+  .head { fill: var(--accent); }
+  .head-reply { fill: var(--muted); }
+  .msg-text { fill: var(--ink); font-size: 12.5px; text-anchor: middle; }
+  .msg-detail { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+  .note rect { fill: var(--bg); stroke: var(--muted); stroke-opacity: 0.5; }
+</style>

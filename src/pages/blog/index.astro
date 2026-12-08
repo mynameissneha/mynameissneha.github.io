@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostRows from '../../components/PostRows.astro';
+import { getPosts } from '../../lib/content';
+const posts = await getPosts();
+---
+<Base title="Blog" description="Technical notes from Sneha Umrit on GraphQL, APIs and building things.">
+  <div class="wrap">
+    <header class="page-head">
+      <h1>Blog</h1>
+      <p>Notes on what I'm learning: GraphQL, API design, performance, and what I find while building side projects.</p>
+    </header>
+    {posts.length > 0 ? <PostRows posts={posts} /> : <p class="muted">No posts yet. Subscribe via <a href="/rss.xml">RSS</a> to get the first one.</p>}
+  </div>
+</Base>

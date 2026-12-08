@@ -1,0 +1,49 @@
+---
+// RecipeHouse architecture: two services, one database, different tables.
+const boxes = [
+  { x: 10, name: 'Browser', sub: '' },
+  { x: 190, name: 'Next.js', sub: 'Vercel' },
+  { x: 370, name: 'FastAPI', sub: 'Railway' },
+  { x: 550, name: 'PostgreSQL', sub: 'Neon' },
+];
+const BW = 140, BY = 20, BH = 56;
+---
+<figure class="arch">
+  <div class="scroll">
+  <svg viewBox="0 0 720 150" role="img" aria-labelledby="arch-title arch-desc">
+    <title id="arch-title">RecipeHouse architecture</title>
+    <desc id="arch-desc">The browser talks to Next.js on Vercel. Next.js calls FastAPI on Railway with a short-lived JWT, and FastAPI reads and writes recipes in PostgreSQL on Neon. Next.js also uses Prisma to reach the same database, but only for the auth tables.</desc>
+    <defs>
+      <marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" class="head" />
+      </marker>
+    </defs>
+    {boxes.map((b) => (
+      <g>
+        <rect class="box" x={b.x} y={BY} width={BW} height={BH} rx="10" />
+        <text class="name" x={b.x + BW / 2} y={b.sub ? BY + 25 : BY + BH / 2 + 5}>{b.name}</text>
+        {b.sub && <text class="sub" x={b.x + BW / 2} y={BY + 42}>{b.sub}</text>}
+      </g>
+    ))}
+    {boxes.slice(0, -1).map((b, i) => (
+      <line class="link" x1={b.x + BW + 3} y1={BY + BH / 2} x2={boxes[i + 1].x - 3} y2={BY + BH / 2} marker-end="url(#arch-arrow)" />
+    ))}
+    <text class="label" x="350" y={BY - 6}>JWT</text>
+    <path class="link side" d={`M260,${BY + BH + 2} V122 H620 V${BY + BH + 4}`} marker-end="url(#arch-arrow)" />
+    <text class="label" x="440" y="116">Prisma, auth tables only</text>
+  </svg>
+  </div>
+</figure>
+
+<style>
+  .arch { margin: 1.5rem 0; }
+  .scroll { overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 34rem; height: auto; font-family: inherit; }
+  .box { fill: var(--surface); stroke: var(--accent); stroke-opacity: 0.55; }
+  .name { fill: var(--ink); font-size: 15px; font-weight: 700; text-anchor: middle; }
+  .sub { fill: var(--muted); font-size: 12px; text-anchor: middle; }
+  .link { stroke: var(--accent); stroke-width: 1.6; fill: none; }
+  .link.side { stroke: var(--muted); stroke-dasharray: 5 4; }
+  .head { fill: var(--accent); }
+  .label { fill: var(--muted); font-size: 12px; text-anchor: middle; }
+</style>

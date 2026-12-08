@@ -1,0 +1,273 @@
+---
+import Base from '../layouts/Base.astro';
+import { getApiData } from '../lib/content';
+import { typeDefs } from '../lib/schema';
+import { highlightGraphQL } from '../lib/highlight';
+
+const data = await getApiData();
+
+const examples = [
+  {
+    name: 'What she does now',
+    query: `{
+  currentJob {
+    title
+    team
+    company
+    startDate
+    projects {
+      name
+      impact
+    }
+  }
+}`,
+  },
+  {
+    name: 'Get in touch',
+    query: `{
+  profile { name title location }
+  contact { email github linkedin }
+}`,
+  },
+  {
+    name: 'Skills',
+    query: `{
+  skills { category items }
+  profile { spokenLanguages }
+}`,
+  },
+  {
+    name: 'Side projects',
+    query: `{
+  sideProjects(featured: true) {
+    name
+    summary
+    techStack
+    liveUrl
+  }
+}`,
+  },
+  {
+    name: 'Career so far',
+    query: `{
+  jobs {
+    company
+    title
+    startDate
+    endDate
+    isCurrent
+  }
+  education { school degree endDate }
+}`,
+  },
+  {
+    name: 'Blog posts (variables)',
+    query: `query Posts($tag: String, $limit: Int) {
+  blogPosts(tag: $tag, limit: $limit) {
+    title
+    date
+    url
+  }
+}`,
+    variables: `{ "tag": "graphql", "limit": 3 }`,
+  },
+];
+---
+<Base title="Query my resume" description="Run real GraphQL queries against Sneha Umrit's resume, right in your browser.">
+  <div class="wrap">
+    <header class="page-head">
+      <h1>Query my resume</h1>
+      <p>This is a real GraphQL schema, executed in your browser with <code>graphql-js</code>. Pick an example or write your own query. Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> to run it.</p>
+    </header>
+
+    <div class="examples" role="group" aria-label="Example queries">
+      {examples.map((e, i) => (
+        <button type="button" class="btn" data-example={i} aria-pressed={i === 0 ? 'true' : 'false'}>{e.name}</button>
+      ))}
+    </div>
+
+    <div class="ide">
+      <section class="panel" aria-labelledby="q-label">
+        <div class="panel-bar">
+          <label id="q-label" for="query">Query</label>
+          <span class="bar-actions">
+            <button type="button" class="link-btn" id="share">Copy link</button>
+            <button type="button" class="run" id="run">Run</button>
+          </span>
+        </div>
+        <div class="editor">
+          <pre aria-hidden="true" id="query-hl"><code></code></pre>
+          <textarea id="query" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        </div>
+        <div class="vars" hidden id="vars-wrap">
+          <div class="panel-bar"><label for="vars">Variables (JSON)</label></div>
+          <textarea id="vars" spellcheck="false" rows="2"></textarea>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="r-label">
+        <div class="panel-bar">
+          <span id="r-label">Response</span>
+          <span id="timing" class="timing"></span>
+        </div>
+        <pre class="output" id="output" aria-live="polite"><code>Press Run to see the response.</code></pre>
+      </section>
+    </div>
+
+    <details class="schema">
+      <summary>Browse the schema</summary>
+      <pre class="panel"><code set:html={highlightGraphQL(typeDefs.trim())} /></pre>
+    </details>
+  </div>
+
+  <script is:inline type="application/json" id="pg-data" set:html={JSON.stringify({ ...data, examples })} />
+</Base>
+
+<script>
+  import { createRoot, execute } from '../lib/schema';
+  import { highlightGraphQL, highlightJSON } from '../lib/highlight';
+
+  type Example = { name: string; query: string; variables?: string };
+  const raw = JSON.parse(document.getElementById('pg-data')!.textContent!);
+  const root = createRoot(raw.projects, raw.posts);
+  const examples: Example[] = raw.examples;
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const query = $<HTMLTextAreaElement>('query');
+  const hl = $<HTMLElement>('query-hl');
+  const vars = $<HTMLTextAreaElement>('vars');
+  const varsWrap = $<HTMLElement>('vars-wrap');
+  const output = $<HTMLElement>('output');
+  const timing = $<HTMLElement>('timing');
+  const exampleButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-example]')];
+
+  const paint = () => {
+    // Trailing newline keeps the overlay height in step with the textarea.
+    hl.firstElementChild!.innerHTML = highlightGraphQL(query.value) + '\n';
+  };
+  query.addEventListener('input', () => {
+    paint();
+    exampleButtons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  });
+  query.addEventListener('scroll', () => {
+    hl.scrollTop = query.scrollTop;
+    hl.scrollLeft = query.scrollLeft;
+  });
+
+  const setVars = (v: string | undefined) => {
+    vars.value = v ?? '';
+    varsWrap.hidden = !v && !/\$\w/.test(query.value);
+  };
+
+  async function run() {
+    let variables: Record<string, unknown> | undefined;
+    if (!varsWrap.hidden && vars.value.trim()) {
+      try {
+        variables = JSON.parse(vars.value);
+      } catch {
+        output.innerHTML = highlightJSON(JSON.stringify({ errors: [{ message: 'Variables must be valid JSON, for example { "limit": 2 }.' }] }, null, 2));
+        timing.textContent = '';
+        return;
+      }
+    }
+    const t0 = performance.now();
+    const result = await execute(query.value, root, variables);
+    const ms = performance.now() - t0;
+    output.innerHTML = highlightJSON(JSON.stringify(result, null, 2));
+    output.scrollTop = 0;
+    timing.textContent = `${result.errors ? 'Error' : 'OK'} in ${ms < 1 ? '<1' : Math.round(ms)} ms`;
+  }
+
+  function load(ex: Example, i: number) {
+    query.value = ex.query;
+    setVars(ex.variables);
+    paint();
+    exampleButtons.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+    run();
+  }
+
+  exampleButtons.forEach((b, i) => b.addEventListener('click', () => load(examples[i], i)));
+  $('run').addEventListener('click', run);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      if (/\$\w/.test(query.value)) varsWrap.hidden = false;
+      run();
+    }
+  });
+
+  $('share').addEventListener('click', async (e) => {
+    const params = new URLSearchParams({ query: query.value });
+    if (!varsWrap.hidden && vars.value.trim()) params.set('variables', vars.value);
+    const url = `${location.origin}${location.pathname}#${params}`;
+    history.replaceState(null, '', url);
+    const btn = e.currentTarget as HTMLButtonElement;
+    try {
+      await navigator.clipboard.writeText(url);
+      btn.textContent = 'Link copied';
+    } catch {
+      btn.textContent = 'Link is in the address bar';
+    }
+    setTimeout(() => (btn.textContent = 'Copy link'), 2000);
+  });
+
+  // Start from a shared link if there is one, otherwise the first example.
+  const fromHash = new URLSearchParams(location.hash.slice(1));
+  if (fromHash.get('query')) {
+    query.value = fromHash.get('query')!;
+    setVars(fromHash.get('variables') ?? undefined);
+    paint();
+    exampleButtons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    run();
+  } else {
+    load(examples[0], 0);
+  }
+</script>
+
+<style>
+  .examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+  .examples .btn[aria-pressed='true'] { background: var(--mark); border-color: var(--pink); color: var(--ink); }
+
+  .ide { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 56rem) { .ide { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .ide > .panel { display: flex; flex-direction: column; min-height: 22rem; }
+
+  .bar-actions { display: flex; align-items: center; gap: 0.75rem; }
+  .link-btn { font: inherit; background: none; border: 0; color: var(--panel-muted); cursor: pointer; padding: 0.2rem; }
+  .link-btn:hover { color: var(--panel-ink); }
+  .run {
+    font: inherit; font-weight: 500; cursor: pointer;
+    background: var(--gradient-strong); color: #fff; font-weight: 700; border: 0; border-radius: 6px; padding: 0.3rem 0.9rem;
+  }
+  .run:hover { filter: brightness(1.08); }
+  .run:focus-visible, .link-btn:focus-visible { outline-color: var(--tk-key); }
+
+  .editor { position: relative; flex: 1; min-height: 18rem; }
+  .editor pre, .editor textarea {
+    position: absolute; inset: 0; margin: 0; padding: 1rem 1.1rem;
+    font: inherit; line-height: inherit; tab-size: 2; white-space: pre; overflow: auto;
+    border: 0; letter-spacing: normal; word-spacing: normal;
+  }
+  .editor pre { pointer-events: none; scrollbar-width: none; }
+  .editor pre::-webkit-scrollbar { display: none; }
+  .editor textarea {
+    resize: none; background: transparent; color: transparent; caret-color: var(--panel-ink);
+    outline: none;
+  }
+  .editor textarea::selection { background: var(--panel-line); color: transparent; }
+  .editor:focus-within { box-shadow: inset 0 0 0 2px var(--tk-key); border-radius: 0 0 14px 14px; }
+
+  .vars { border-top: 1px solid var(--panel-line); }
+  .vars textarea {
+    display: block; width: 100%; resize: vertical; font: inherit; color: var(--panel-ink);
+    background: var(--panel-raise); border: 0; padding: 0.75rem 1.1rem; outline: none;
+  }
+  .vars textarea:focus-visible { box-shadow: inset 0 0 0 2px var(--tk-key); }
+
+  .output { flex: 1; max-height: 34rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .timing { font-variant-numeric: tabular-nums; }
+
+  .schema { margin-top: 2rem; }
+  .schema summary { cursor: pointer; font-weight: 500; padding-block: 0.5rem; }
+  .schema pre { margin-top: 0.75rem; max-height: 32rem; overflow: auto; padding: 1rem 1.1rem; }
+</style>

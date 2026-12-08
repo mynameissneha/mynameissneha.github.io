@@ -1,0 +1,20 @@
+---
+import type { CollectionEntry } from 'astro:content';
+interface Props { projects: CollectionEntry<'projects'>[] }
+const { projects } = Astro.props;
+---
+<ul class="cards">
+  {projects.map((p) => (
+    <li class:list={['card', { 'is-featured': p.data.featured }]}>
+      <a href={`/projects/${p.id}/`}>
+        <span class="card-top">
+          <span class="card-icon" aria-hidden="true">{p.data.icon}</span>
+          <span class="when">{p.data.date.getUTCFullYear()}</span>
+        </span>
+        <h3>{p.data.title}{p.data.liveUrl && <span class="badge">Live</span>}</h3>
+        <p>{p.data.summary}</p>
+        {p.data.stack.length > 0 && <span class="stack">{p.data.stack.join(', ')}</span>}
+      </a>
+    </li>
+  ))}
+</ul>

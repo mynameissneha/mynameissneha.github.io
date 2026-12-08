@@ -1,0 +1,36 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getProjects } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const projects = await getProjects();
+  return projects.map((p) => ({ params: { slug: p.id }, props: { project: p } }));
+}
+const { project } = Astro.props;
+const { Content } = await render(project);
+const { title, summary, date, stack, liveUrl, origin } = project.data;
+---
+<Base title={title} description={summary} type="article">
+  <article class="wrap">
+    <a class="back" href="/projects/">All projects</a>
+    <header class="article-head">
+      <h1>{title}</h1>
+      <p class="summary">{summary}</p>
+      <div class="meta">
+        <span>{date.getUTCFullYear()}</span>
+        {stack.length > 0 && <span>{stack.join(', ')}</span>}
+        {liveUrl && <a class="btn primary" href={liveUrl}>Open {new URL(liveUrl).host}</a>}
+      </div>
+    </header>
+    <div class="prose">
+      <Content />
+      {origin && (
+        <p class="muted origin">First published on my old blog in {date.getUTCFullYear()}.</p>
+      )}
+    </div>
+  </article>
+</Base>
+<style>
+  .origin { margin-top: 3rem; font-size: var(--step--1); }
+</style>

@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import ProjectRows from '../../components/ProjectRows.astro';
+import { getProjects } from '../../lib/content';
+const projects = await getProjects();
+---
+<Base title="Projects" description="Side projects and university work by Sneha Umrit.">
+  <div class="wrap">
+    <header class="page-head">
+      <h1>Projects</h1>
+      <p>Things I've built outside work, from RecipeHouse to my university projects at Nottingham.</p>
+    </header>
+    <ProjectRows projects={projects} />
+  </div>
+</Base>

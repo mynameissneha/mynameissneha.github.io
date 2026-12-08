@@ -1,0 +1,21 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { displayDate, isoDate } from '../lib/content';
+interface Props { posts: CollectionEntry<'blog'>[] }
+const { posts } = Astro.props;
+---
+<ul class="cards">
+  {posts.map((p) => (
+    <li class="card">
+      <a href={`/blog/${p.id}/`}>
+        <span class="card-top">
+          <span class="card-icon" aria-hidden="true">{p.data.icon}</span>
+          <time class="when" datetime={isoDate(p.data.date)}>{displayDate(p.data.date)}</time>
+        </span>
+        <h3>{p.data.title}{p.data.draft && <span class="badge">Draft</span>}</h3>
+        <p>{p.data.summary}</p>
+        {p.data.tags.length > 0 && <span class="stack">{p.data.tags.map((t) => `#${t}`).join('  ')}</span>}
+      </a>
+    </li>
+  ))}
+</ul>

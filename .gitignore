@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.astro/
+.DS_Store
+# The local lockfile resolves through a private npm mirror; CI installs the
+# exact versions pinned in package.json from the public registry instead.
+package-lock.json

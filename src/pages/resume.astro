@@ -1,0 +1,115 @@
+---
+import fs from 'node:fs';
+import Base from '../layouts/Base.astro';
+import { person, jobs, education, skills, formatMonth } from '../data/resume';
+
+// The PDF link only appears once you put a file at public/resume.pdf.
+const hasPdf = fs.existsSync(new URL('../../public/resume.pdf', import.meta.url));
+---
+<Base title="Resume" description={`Resume of ${person.name}, backend engineer at Yelp working on mobile search.`}>
+  <div class="wrap resume">
+    <header class="page-head">
+      <h1>Resume</h1>
+      <p>{person.headline}. {person.location}.</p>
+      <div class="actions">
+        {hasPdf && <a class="btn primary" href="/resume.pdf" download="Sneha-Umrit-Resume.pdf">Download PDF</a>}
+        <a class="btn" href="/playground/">Query it with GraphQL</a>
+        <a class="btn" href="/api/resume.json">View as JSON</a>
+      </div>
+    </header>
+
+    <section aria-labelledby="exp">
+      <h2 id="exp">Experience</h2>
+      {jobs.map((r) => (
+        <article class="role">
+          <header>
+            <h3>{r.title}{r.team && `, ${r.team}`}, {r.company}</h3>
+            <p class="muted">{formatMonth(r.startDate)} to {formatMonth(r.endDate)}, {r.location}</p>
+          </header>
+          {r.projects.map((h) => (
+            <div class="highlight">
+              <h4>{h.name}</h4>
+              <p class="outcome">{h.impact}</p>
+              <p>{h.summary}</p>
+              {h.details.length > 0 && <ul>{h.details.map((d) => <li>{d}</li>)}</ul>}
+              {h.results.length > 0 && (
+                <dl class="impact">
+                  {h.results.map((m) => (
+                    <div><dt>{m.metric}</dt><dd>{m.value}</dd></div>
+                  ))}
+                </dl>
+              )}
+            </div>
+          ))}
+        </article>
+      ))}
+    </section>
+
+    <section aria-labelledby="uni-projects">
+      <h2 id="uni-projects">University projects</h2>
+      {education.flatMap((e) => e.projects).map((p) => (
+        <article class="role">
+          <header>
+            <h3>{p.name}</h3>
+            <p class="muted">{p.role}, {p.module}, {formatMonth(p.startDate)} to {formatMonth(p.endDate)}</p>
+          </header>
+          <ul>{p.details.map((d) => <li>{d}</li>)}</ul>
+          {p.award && <p class="award"><span class="badge">Award</span> {p.award}</p>}
+          {p.writeUpUrl && <p class="writeup"><a href={p.writeUpUrl}>Read the write-up</a></p>}
+        </article>
+      ))}
+    </section>
+
+    <section aria-labelledby="edu">
+      <h2 id="edu">Education</h2>
+      {education.map((e) => (
+        <article class="role">
+          <header>
+            <h3>{e.school}</h3>
+            <p class="muted">{formatMonth(e.startDate)} to {formatMonth(e.endDate)}, {e.location}</p>
+          </header>
+          <p>{e.degree}</p>
+          {e.notes.length > 0 && <ul>{e.notes.map((n) => <li>{n}</li>)}</ul>}
+        </article>
+      ))}
+    </section>
+
+    <section aria-labelledby="skills">
+      <h2 id="skills">Skills</h2>
+      <dl class="skills">
+        {skills.map((s) => (
+          <div><dt>{s.category}</dt><dd>{s.items.join(', ')}</dd></div>
+        ))}
+        <div><dt>Spoken languages</dt><dd>{person.languages.join(', ')}</dd></div>
+        <div><dt>Interests</dt><dd>{person.interests.join(', ')}</dd></div>
+      </dl>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .resume { max-width: 52rem; }
+  .actions { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  section { margin-top: 3.5rem; }
+  section > h2 { padding-bottom: 0.6rem; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
+  .role + .role { margin-top: 2.5rem; }
+  .role header { margin-bottom: 1.25rem; }
+  .role header p { margin-top: 0.25rem; font-size: var(--step--1); }
+  .highlight { padding-left: 1rem; border-left: 2px solid var(--line); }
+  .highlight + .highlight { margin-top: 1.5rem; }
+  .highlight h4 { font-size: var(--step-0); margin-bottom: 0.3rem; }
+  ul { margin: 0.6rem 0 0; padding-left: 1.2em; color: var(--muted); }
+  li + li { margin-top: 0.3rem; }
+  .outcome { margin: 0.2rem 0 0.5rem; color: var(--accent); font-weight: 600; }
+  .impact { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: 0.9rem 0 0; }
+  .impact dt { font-size: 0.78rem; color: var(--muted); }
+  .impact dd { margin: 0; font-weight: 700; font-size: var(--step-1); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .award { margin-top: 0.75rem; }
+  .award .badge { margin-left: 0; margin-right: 0.4rem; }
+  .writeup { margin-top: 0.6rem; font-size: var(--step--1); }
+  .skills { display: grid; gap: 0.75rem; margin: 0; }
+  .skills div { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr; gap: 1rem; }
+  .skills dt { color: var(--muted); }
+  .skills dd { margin: 0; }
+  @media (max-width: 34rem) { .skills div { grid-template-columns: 1fr; gap: 0; } }
+</style>
