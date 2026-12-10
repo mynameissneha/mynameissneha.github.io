@@ -2,7 +2,7 @@
 title: "My resume has a GraphQL API"
 date: 2026-12-08
 summary: "How this site serves my resume as a GraphQL schema with no server, and why I built it that way."
-tags: ["graphql", "this-site"]
+tags: ["graphql"]
 icon: "🔍"
 ---
 

@@ -68,7 +68,7 @@ export const person = {
   interests: ['Tennis', 'Graphic design', 'Volunteering'],
   bio: [
     "Hi, I'm Sneha! I'm a backend engineer at Yelp in London, building the APIs behind mobile search.",
-    'Grab a cuppa and have a look around at my projects and notes, or try querying my resume.',
+    'Grab a cuppa and have a look around at my projects, or try querying my resume.',
   ],
 };
 
