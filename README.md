@@ -1,24 +1,35 @@
-# mynameissneha.github.io
+# Sneha Umrit
 
-My portfolio and blog, built with [Astro](https://astro.build) and hosted on GitHub Pages.
+Backend engineer at Yelp in London, working on the APIs behind mobile search.
 
-**Live site: https://mynameissneha.github.io**
+**https://mynameissneha.github.io**
 
-## Everyday tasks
+This repo holds my portfolio, blog and a resume you can query with GraphQL.
 
-| I want to… | Do this |
-|---|---|
-| Check changes before publishing | `npm run dev`, then open http://localhost:4321. This copy runs only on your computer. |
-| Write a blog post | Add `src/content/blog/my-post.md` (copy the front matter from an existing post). Set `draft: true` to keep it off the live site. |
-| Add a project | Add `src/content/projects/my-project.md`. Use `featured: true` and `liveUrl` for live products. |
-| Update my resume | Edit `src/data/resume.ts`. The resume page, `/api/resume.json` and the GraphQL playground all update. |
-| Add the resume PDF | Save it as `public/resume.pdf`. A download button appears automatically. |
-| Add images | Put them in `public/images/...` and reference them as `/images/...`. |
-| Publish | Commit and push to `main`. GitHub Actions builds and deploys in about a minute. |
+## Query my resume
 
-## How the GraphQL resume works
+My resume is a real GraphQL schema. Try this in the [playground](https://mynameissneha.github.io/playground/):
 
-`src/lib/schema.ts` defines the schema (SDL) and resolvers over `src/data/resume.ts`.
-The home page runs a query at build time. `/playground` runs `graphql-js` in the browser, so there's no server.
+```graphql
+{
+  currentJob {
+    title
+    company
+    projects(limit: 3) { name impact }
+  }
+}
+```
 
-**Privacy rule:** no phone number or home address anywhere in this repo, including the PDF.
+You can also filter by company, skill category or blog tag. The [schema](src/lib/schema.ts) uses the words a recruiter would search for: `currentJob`, `skills`, `education` and `sideProjects`. The same data is available as JSON at [`/api/resume.json`](https://mynameissneha.github.io/api/resume.json).
+
+## What's here
+
+- **Projects:** write-ups, including [RecipeHouse](https://mynameissneha.github.io/projects/recipehouse/), a live recipe app built with Next.js, FastAPI and PostgreSQL.
+- **Blog:** technical notes, starting with [how the GraphQL resume works](https://mynameissneha.github.io/blog/my-resume-has-a-graphql-api/).
+- **Resume:** the [readable version](https://mynameissneha.github.io/resume/), generated from the same data as the API.
+
+## How it's built
+
+- [Astro](https://astro.build) generates static pages, with posts and projects as Markdown content collections.
+- `graphql-js` runs the schema at build time for the home page, and in the browser for the playground. No server is needed.
+- GitHub Actions type-checks, builds and deploys to GitHub Pages on every push to `main`.
