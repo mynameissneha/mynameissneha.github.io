@@ -30,18 +30,179 @@ const posts = (await getPosts()).slice(0, 3);
     <div class="intro">
       <div class="memoji">
         <div class="face">
-          <img src="/images/memoji/memoji.png" alt={`Memoji of ${person.name}`} width="320" height="320" fetchpriority="high" />
+          <picture>
+            <!-- desktop with a mouse: the same face with a flatter mouth (scripts/memoji/mouthswap.swift) -->
+            <source media="(hover: hover) and (pointer: fine)" srcset="/images/memoji/desktop/face.png" />
+            <img src="/images/memoji/memoji.png" alt={`Memoji of ${person.name}`} width="320" height="320" fetchpriority="high" />
+          </picture>
           <canvas class="eyes" aria-hidden="true"></canvas>
         </div>
       </div>
       <script>
-        // Blink at random moments by blending real eyelid frames (one sprite,
-        // frames stacked vertically) over the still Memoji. Each blink is eased
-        // and cross-faded frame to frame, so it never snaps.
-        const PATCH = { x: 62, y: 153, w: 195, h: 63, frames: 6, size: 320 }; // from scripts/memoji/eyes.swift
-        const canvas = document.querySelector<HTMLCanvasElement>('.memoji .eyes');
+        // Desktop with a mouse: eyes that follow the cursor (below). Phones and
+        // tablets: the original blink-only animation (blinkOnly, unchanged).
+        //
+        // The eyes are a canvas over the still Memoji. eyes.png holds two layers cut
+        // from the still face: the eye whites (its alpha is the eye opening) and the
+        // iris on its own. On desktop the iris slides towards the cursor inside the
+        // fixed opening, so only the eyeball moves and the lids stay put.
+        // Blinks step through the eyelid frames (eyes.png rows 2–13: the lash line
+        // carried down, closed-lid skin above it), settling on a real closed frame
+        // (blink.jpg) when shut. They happen only while the mouse is still. Built by scripts/memoji (see README there).
+        const RECT = { x: 62, y: 124, w: 196, h: 88, size: 320 };
+        const RANGE = { x: 6, up: 3, down: 3.3 }; // iris travel, px at 320
+        const EASE_MS = 90;                        // how quickly the iris catches up
+        const LIDS = 12, SHUT = 1;                 // eyelid frames in eyes.png; closed frame in blink.jpg
+        const QUIET_MS = 1500;                     // no blinking until the mouse has been still this long
+
+        const root = document.querySelector<HTMLElement>('.memoji');
+        const canvas = root?.querySelector<HTMLCanvasElement>('.eyes');
         const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-        if (canvas) {
+        const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+        if (root && canvas && finePointer.matches) {
+          canvas.classList.add('gaze');
+          const ctx = canvas.getContext('2d')!;
+          const rig = new Image(), blinkSprite = new Image(), blinkMask = new Image();
+          let blinks: HTMLCanvasElement; // blink frames with their masks applied
+          let scale = 1;
+
+          const fit = () => {
+            scale = (canvas.parentElement!.clientWidth / RECT.size) * devicePixelRatio;
+            canvas.width = Math.round(RECT.w * scale);
+            canvas.height = Math.round(RECT.h * scale);
+            dirty = true;
+          };
+          const prepare = () => {
+            blinks = document.createElement('canvas');
+            blinks.width = RECT.w; blinks.height = blinkSprite.height;
+            const b = blinks.getContext('2d')!;
+            // each frame keeps the lids that move, and always covers the whole eye
+            // opening (the whites layer's alpha), so the moving iris never shows through
+            const masks = document.createElement('canvas');
+            masks.width = RECT.w; masks.height = blinkSprite.height;
+            const m = masks.getContext('2d')!;
+            m.drawImage(blinkMask, 0, 0);
+            for (let y = 0; y < blinkSprite.height; y += RECT.h) m.drawImage(rig, 0, 0, RECT.w, RECT.h, 0, y, RECT.w, RECT.h);
+            b.drawImage(blinkSprite, 0, 0);
+            b.globalCompositeOperation = 'destination-in';
+            b.drawImage(masks, 0, 0);
+          };
+          const drawEyes = (ox: number, oy: number) => {
+            const w = canvas.width, h = canvas.height;
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(rig, 0, 0, RECT.w, RECT.h, 0, 0, w, h);
+            ctx.globalCompositeOperation = 'source-atop'; // the iris only shows inside the opening
+            ctx.drawImage(rig, 0, RECT.h, RECT.w, RECT.h, ox * scale, oy * scale, w, h);
+            ctx.globalCompositeOperation = 'source-over';
+          };
+          // 0 = open, 1 = shut: closes fast, holds briefly, opens more slowly
+          const closedness = (p: number) => {
+            const ease = (t: number) => t * t * (3 - 2 * t);
+            if (p < 0.3) return ease(p / 0.3);
+            if (p < 0.42) return 1;
+            return 1 - ease((p - 0.42) / 0.58);
+          };
+          const drawLid = (c: number) => {
+            const f = c * LIDS, lo = Math.floor(f), ft = f - lo;
+            const lid = (i: number, alpha: number) => {
+              if (alpha <= 0) return;
+              ctx.globalAlpha = alpha;
+              ctx.drawImage(rig, 0, RECT.h * (1 + i), RECT.w, RECT.h, 0, 0, canvas.width, canvas.height);
+              ctx.globalAlpha = 1;
+            };
+            if (lo >= 1) lid(Math.min(lo, LIDS), 1);
+            if (lo < LIDS) lid(lo + 1, ft);
+            if (c > 0.9) blinkLayer(SHUT, (c - 0.9) / 0.1); // settle on the real closed frame
+          };
+          const blinkLayer = (row: number, alpha: number) => {
+            if (alpha <= 0) return;
+            ctx.globalAlpha = Math.min(1, alpha);
+            ctx.drawImage(blinks, 0, row * RECT.h, RECT.w, RECT.h, 0, 0, canvas.width, canvas.height);
+            ctx.globalAlpha = 1;
+          };
+
+          // --- state
+          let want = { x: 0, y: 0 }, aim = { x: 0, y: 0 }; // cursor-driven gaze, and its smoothed value
+          let mouse: { x: number; y: number } | null = null, lastMove = -Infinity;
+          let blinkStart = -1, blinkMs = 400, doubleBlink = false;
+          let inView = true, dirty = true, running = false, last = 0;
+
+          const gazeFromMouse = () => {
+            if (!mouse || !inView || reduce.matches) return { x: 0, y: 0 };
+            const r = root.getBoundingClientRect();
+            const dx = mouse.x - (r.left + r.width / 2), dy = mouse.y - (r.top + r.height * 0.53);
+            // each axis saturates on its own, so a corner of a wide screen still reads as a corner
+            const ux = dx / (Math.abs(dx) + innerWidth * 0.25), uy = dy / (Math.abs(dy) + innerHeight * 0.2);
+            return { x: ux * RANGE.x, y: uy * (uy < 0 ? RANGE.up : RANGE.down) };
+          };
+
+          const frame = (now: number) => {
+            running = false;
+            const dt = Math.min(64, last ? now - last : 16); last = now;
+            const k = 1 - Math.exp(-dt / EASE_MS);
+            aim.x += (want.x - aim.x) * k; aim.y += (want.y - aim.y) * k;
+            const settling = Math.abs(want.x - aim.x) + Math.abs(want.y - aim.y) > 0.02;
+            if (settling || dirty || blinkStart >= 0) {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              drawEyes(aim.x, aim.y);
+              if (blinkStart >= 0) {
+                const p = Math.min(1, (now - blinkStart) / blinkMs);
+                drawLid(closedness(p));
+                if (p >= 1) {
+                  blinkStart = -1;
+                  if (doubleBlink) { doubleBlink = false; setTimeout(() => startBlink(340), 90); }
+                }
+              }
+              root.dataset.gaze = `${aim.x.toFixed(1)},${aim.y.toFixed(1)}`;
+              dirty = false;
+            }
+            if (settling || blinkStart >= 0) kick(); else last = 0;
+          };
+          const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
+          const startBlink = (ms: number) => {
+            blinkMs = ms; blinkStart = performance.now();
+            root.dataset.blinks = String(Number(root.dataset.blinks ?? 0) + 1); kick();
+          };
+
+          // --- inputs
+          addEventListener('pointermove', (e) => {
+            if (e.pointerType !== 'mouse') return;
+            mouse = { x: e.clientX, y: e.clientY }; lastMove = performance.now();
+            want = gazeFromMouse(); kick();
+          }, { passive: true });
+          addEventListener('scroll', () => { if (mouse) { want = gazeFromMouse(); kick(); } }, { passive: true });
+          document.documentElement.addEventListener('mouseleave', () => { mouse = null; want = { x: 0, y: 0 }; kick(); });
+          new IntersectionObserver(([entry]) => {
+            inView = entry.isIntersecting; want = gazeFromMouse(); kick();
+          }).observe(root);
+
+          const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+          const blinkLoop = async () => {
+            for (;;) {
+              await wait(2500 + Math.random() * 4500);
+              while (performance.now() - lastMove < QUIET_MS) await wait(400); // no blinking mid-movement
+              if (reduce.matches || document.hidden || !inView) continue;
+              doubleBlink = Math.random() < 0.15;
+              startBlink(380 + Math.random() * 80);
+            }
+          };
+
+          let loaded = 0;
+          const ready = () => {
+            if (++loaded < 3) return;
+            prepare(); fit(); addEventListener('resize', fit); kick(); blinkLoop();
+          };
+          rig.onload = ready; blinkSprite.onload = ready; blinkMask.onload = ready;
+          rig.src = '/images/memoji/desktop/eyes.png';
+          blinkSprite.src = '/images/memoji/desktop/blink.jpg';
+          blinkMask.src = '/images/memoji/desktop/blink-mask.png';
+        } else if (canvas) blinkOnly(canvas, reduce);
+
+        // Phones and tablets (the original): blink at random moments by blending
+        // real eyelid frames (one sprite, frames stacked vertically) over the still
+        // Memoji. Each blink is eased and cross-faded frame to frame, so it never snaps.
+        function blinkOnly(canvas: HTMLCanvasElement, reduce: MediaQueryList) {
+          const PATCH = { x: 62, y: 153, w: 195, h: 63, frames: 6, size: 320 }; // from scripts/memoji/eyes.swift
           const ctx = canvas.getContext('2d')!;
           const sprite = new Image();
           const fit = () => {
@@ -164,7 +325,7 @@ const posts = (await getPosts()).slice(0, 3);
     .panel-split > pre + pre { border-top: 0; border-left: 1px solid var(--panel-line); }
   }
 
-  /* Memoji: still image with a gentle, continuous bob; blinks are drawn on the canvas */
+  /* Memoji: still image with a gentle, continuous bob; blinks (and on desktop, gaze) are drawn on the canvas */
   .memoji {
     position: relative; width: clamp(9rem, 18vw, 12rem); aspect-ratio: 1; margin-bottom: 1.5rem;
     animation: bob 2.4s ease-in-out infinite alternate;
@@ -180,9 +341,14 @@ const posts = (await getPosts()).slice(0, 3);
   .memoji img, .memoji .eyes { position: absolute; }
   .memoji img { inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.3)); }
   .memoji .eyes {
-    /* must match PATCH in the script above */
+    /* blink-only (phones): must match PATCH in the script above */
     left: calc(62 / 320 * 100%); top: calc(153 / 320 * 100%);
     width: calc(195 / 320 * 100%); height: calc(63 / 320 * 100%);
+  }
+  .memoji .eyes.gaze {
+    /* eye tracking (desktop): must match RECT in the script above */
+    top: calc(124 / 320 * 100%);
+    width: calc(196 / 320 * 100%); height: calc(88 / 320 * 100%);
   }
   @keyframes bob {
     from { transform: translateY(0) rotate(-1.2deg); }
