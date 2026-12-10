@@ -2,13 +2,13 @@
 
 Backend engineer at Yelp in London, working on the APIs behind mobile search.
 
-**https://mynameissneha.github.io**
+**https://usneha.com**
 
 This repo holds my portfolio, blog and a resume you can query with GraphQL.
 
 ## Query my resume
 
-My resume is a real GraphQL schema. Try this in the [playground](https://mynameissneha.github.io/playground/):
+My resume is a real GraphQL schema. Try this in the [playground](https://usneha.com/playground/):
 
 ```graphql
 {
@@ -20,13 +20,13 @@ My resume is a real GraphQL schema. Try this in the [playground](https://mynamei
 }
 ```
 
-You can also filter by company, skill category or blog tag. The [schema](src/lib/schema.ts) uses the words a recruiter would search for: `currentJob`, `skills`, `education` and `sideProjects`. The same data is available as JSON at [`/api/resume.json`](https://mynameissneha.github.io/api/resume.json).
+You can also filter by company, skill category or blog tag. The [schema](src/lib/schema.ts) uses the words a recruiter would search for: `currentJob`, `skills`, `education` and `sideProjects`. The same data is available as JSON at [`/api/resume.json`](https://usneha.com/api/resume.json).
 
 ## What's here
 
-- **Projects:** write-ups, including [RecipeHouse](https://mynameissneha.github.io/projects/recipehouse/), a live recipe app built with Next.js, FastAPI and PostgreSQL.
-- **Blog:** technical notes, starting with [how the GraphQL resume works](https://mynameissneha.github.io/blog/my-resume-has-a-graphql-api/).
-- **Resume:** the [readable version](https://mynameissneha.github.io/resume/), generated from the same data as the API.
+- **Projects:** write-ups, including [RecipeHouse](https://usneha.com/projects/recipehouse/), a live recipe app built with Next.js, FastAPI and PostgreSQL.
+- **Blog:** technical notes, starting with [how the GraphQL resume works](https://usneha.com/blog/my-resume-has-a-graphql-api/).
+- **Resume:** the [readable version](https://usneha.com/resume/), generated from the same data as the API.
 
 ## How it's built
 

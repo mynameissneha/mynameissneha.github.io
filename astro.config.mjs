@@ -4,7 +4,7 @@ import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 
 export default defineConfig({
-  site: 'https://mynameissneha.github.io',
+  site: 'https://usneha.com',
   integrations: [mdx(), sitemap()],
   markdown: {
     shikiConfig: {
