@@ -1,0 +1,27 @@
+---
+title: "A bit about me"
+date: 2026-12-11
+summary: "From Mauritius to Malaysia, Nottingham and London, plus tennis, Scouts and the people I met along the way."
+tags: ["personal"]
+icon: "🏝️"
+---
+import Journey from '../../components/Journey.astro';
+import Hobbies from '../../components/Hobbies.astro';
+
+Most of this site is about what I build. This one's about me: the places I've called home, and what I get up to when I'm not coding.
+
+<Journey stops={[
+  { icon: '🏝️', place: 'Mauritius', when: 'Where it all started', text: "I grew up on a small island in the Indian Ocean, where switching languages mid-conversation is completely normal. I speak English, French, Creole and Hindi, and growing up, I'd often use all four in a single day. Mauritius is a beautiful mix of cultures, and I think that's where my love of meeting new people comes from. What I miss most is my family, and those amazing beaches." },
+  { icon: '🍜', place: 'Malaysia', when: '2019 – 2021', text: "I started my Computer Science with Artificial Intelligence degree at the University of Nottingham's Malaysia campus. The food is some of the best I've ever had, and I met some of the warmest people there, who I still call my friends today." },
+  { icon: '❄️', place: 'Nottingham, UK', when: '2021 – 2022', text: "For my final year, I swapped Malaysia's warmth for the UK campus, and everything felt new: the weather, the pace, the way of life. Then came my first ever snowfall, and for a little while, the deadlines didn't matter at all. It wasn't all magical, though. Finishing <a href=\"/projects/empathetic-conversational-agent/\">my dissertation</a> while finding my feet somewhere so unfamiliar was one of the hardest things I'd done. But I got through it, and I didn't do it alone. The friends I made that year saw me through it, and they're still some of the strongest friendships I have." },
+  { icon: '🏙️', place: 'London', when: '2022 – now', text: "After graduating, I moved to London to join Yelp as a backend engineer, and I've been here ever since." },
+]} />
+
+<Hobbies title="Off the clock" items={[
+  { icon: '🎾', title: 'Tennis & swimming', text: 'I got into tennis through coaching sessions, and these days I play regularly. When I want something a bit calmer, I love a good swim.' },
+  { icon: '📚', title: 'Reading', text: "There's nothing quite like getting lost in a good book. Right now, I'm reading:", chips: ['Fourth Wing by Rebecca Yarros'] },
+  { icon: '🎮', title: 'Gaming', text: "I have a Switch 2, and I've really enjoyed these two:", chips: ['Pokémon Pokopia', 'Hogwarts Legacy'] },
+  { icon: '🏕️', title: 'Volunteering', text: 'With the Scouts, I used to help host activities for Cubs, and every session was a little different. I also joined a shift at <a href="https://refugeecommunitykitchen.org">Refugee Community Kitchen</a>, which cooks and serves hot meals for people in need.' },
+]} />
+
+If any of this sounds familiar, or you just want to say hello, [drop me an email](mailto:snehaumrit@gmail.com).

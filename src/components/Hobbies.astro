@@ -1,0 +1,50 @@
+---
+// "Off the clock" cards: emoji tile, title, a line of text and optional little chips.
+interface Hobby { icon: string; title: string; text: string; chips?: string[] }
+interface Props { title: string; items: Hobby[] }
+const { title, items } = Astro.props;
+---
+<section class="hobbies">
+  <h2>{title}</h2>
+  <ul>
+    {items.map((h) => (
+      <li>
+        <span class="tile" aria-hidden="true">{h.icon}</span>
+        <h3>{h.title}</h3>
+        <p set:html={h.text} />
+        {h.chips && <ul class="chips">{h.chips.map((c) => <li>{c}</li>)}</ul>}
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .hobbies { margin-top: 3rem; }
+  .hobbies h2 { font-size: var(--step-2); }
+  .hobbies.hobbies > ul {
+    list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  }
+  .hobbies > ul > li {
+    padding: 1.3rem 1.3rem 1.25rem; border-radius: 12px; border: 1px solid transparent;
+    background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--gradient) border-box;
+  }
+  .tile {
+    display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 9px;
+    background: var(--gradient-strong); font-size: 1.25rem; line-height: 1;
+    box-shadow: 0 6px 18px -6px rgb(255 46 132 / 0.55);
+  }
+  .tile { transition: transform 0.25s ease; }
+  .hobbies > ul > li:hover .tile { transform: rotate(-8deg) scale(1.08); }
+  .hobbies h3 { margin: 0.9rem 0 0.4rem; font-size: var(--step-1); }
+  .hobbies p { margin: 0; color: var(--muted); line-height: 1.6; }
+  .hobbies :global(a) { color: var(--accent); }
+  /* undo the blog's list spacing inside these cards */
+  .hobbies ul li { margin-top: 0; }
+  .hobbies .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; margin: 0.9rem 0 0; padding: 0; }
+  .chips li {
+    font-size: 0.8rem; padding: 0.2rem 0.6rem; border-radius: 99px;
+    background: var(--mark); color: var(--ink); border: 1px solid var(--line);
+  }
+  @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
+</style>
