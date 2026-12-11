@@ -14,7 +14,6 @@ const hasPdf = fs.existsSync(new URL('../../public/resume.pdf', import.meta.url)
       <div class="actions">
         {hasPdf && <a class="btn primary" href="/resume.pdf" download="Sneha-Umrit-Resume.pdf">Download PDF</a>}
         <a class="btn" href="/playground/">Query it with GraphQL</a>
-        <a class="btn" href="/api/resume.json">View as JSON</a>
       </div>
     </header>
 

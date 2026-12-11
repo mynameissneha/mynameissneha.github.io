@@ -87,12 +87,6 @@ h3 { font-size: var(--step-1); letter-spacing: -0.01em; }
 p { margin: 0; text-wrap: pretty; }
 code, pre, kbd { font-family: var(--font-mono); font-size: 0.88em; }
 
-.skip {
-  position: absolute; left: -999px; top: 0.5rem;
-  background: var(--accent); color: var(--accent-ink); padding: 0.5rem 0.75rem; border-radius: 6px;
-}
-.skip:focus { left: 0.5rem; z-index: 10; }
-
 .wrap { width: 100%; max-width: var(--wide); margin-inline: auto; padding-inline: var(--gutter); }
 .measure { max-width: var(--measure); }
 .muted { color: var(--muted); }
